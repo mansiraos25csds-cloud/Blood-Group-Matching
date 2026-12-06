@@ -1,55 +1,94 @@
+const COMPATIBILITY_RULES = {
+    "O-":  ["O-"],
+    "O+":  ["O-", "O+"],
+    "A-":  ["O-", "A-"],
+    "A+":  ["O-", "O+", "A-", "A+"],
+    "B-":  ["O-", "B-"],
+    "B+":  ["O-", "O+", "B-", "B+"],
+    "AB-": ["O-", "A-", "B-", "AB-"],
+    "AB+": ["O-", "O+", "A-", "A+", "B-", "B+", "AB-", "AB+"]
+};
+
 function showToast(message, type = 'success') {
     const toast = document.getElementById('toast');
     toast.textContent = message;
     toast.className = `toast show ${type}`;
     setTimeout(() => {
         toast.className = 'toast';
-    }, 4000);
+    }, 3500);
 }
 
-// 1. Search Compatible Donors
+// 1. Search Compatible & Eligible Donors
+document.getElementById('searchForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    await searchDonors();
+});
+
 async function searchDonors() {
-    const group = encodeURIComponent(document.getElementById('searchGroup').value);
-    const city = encodeURIComponent(document.getElementById('searchCity').value.trim());
-    const tbody = document.getElementById('donorResults');
+    const bloodGroup = document.getElementById('searchBloodGroup').value;
+    const city = document.getElementById('searchCity').value.trim();
+    const tbody = document.getElementById('donorsBody');
+    const infoBanner = document.getElementById('compatibilityInfo');
+
+    const compatibleGroups = COMPATIBILITY_RULES[bloodGroup] || [bloodGroup];
+    infoBanner.innerHTML = `<strong>Medical Match:</strong> A patient with <strong>${bloodGroup}</strong> can receive blood from eligible donors with: <strong>${compatibleGroups.join(', ')}</strong>`;
+
+    tbody.innerHTML = `<tr><td colspan="6" class="empty-msg">Searching eligible donors...</td></tr>`;
 
     try {
-        const res = await fetch(`/api/donors/match?bloodGroup=${group}&city=${city}`);
-        if (!res.ok) {
-            const errText = await res.text();
-            throw new Error(errText);
-        }
+        const params = new URLSearchParams({ bloodGroup });
+        if (city) params.append('city', city);
+
+        const res = await fetch(`/api/donors/match?${params.toString()}`);
+        if (!res.ok) throw new Error('Failed to fetch donors');
         const donors = await res.json();
 
         if (donors.length === 0) {
-            tbody.innerHTML = `<tr><td colspan="5" class="empty-msg">No compatible donors found for this selection.</td></tr>`;
+            tbody.innerHTML = `<tr><td colspan="6" class="empty-msg">No eligible matching donors found${city ? ' in ' + escapeHtml(city) : ''}.</td></tr>`;
             return;
         }
 
         tbody.innerHTML = donors.map(d => `
             <tr>
-                <td><strong>${d.name}</strong></td>
-                <td><span class="blood-tag">${d.bloodGroup}</span></td>
-                <td>${d.city}</td>
-                <td><span class="status-available">● Available</span></td>
-                <td><a class="call-link" href="tel:${d.phone}">📞 ${d.phone}</a></td>
+                <td><strong>${escapeHtml(d.name)}</strong></td>
+                <td><span class="blood-tag">${escapeHtml(d.bloodGroup)}</span></td>
+                <td>${escapeHtml(d.city)}</td>
+                <td>${d.age ? d.age + ' yrs' : '—'} / ${d.weight ? d.weight + ' kg' : '—'}</td>
+                <td><span class="status-available">● Eligible</span></td>
+                <td>
+                    <a class="call-link" href="tel:${escapeHtml(d.phone)}">📞 ${escapeHtml(d.phone)}</a>
+                    <button type="button" class="call-link" style="border:none; margin-left:6px; cursor:pointer;" onclick="markDonated(${d.id})">✅ Donated</button>
+                </td>
             </tr>
         `).join('');
     } catch (err) {
-        console.error('Search Error:', err);
-        tbody.innerHTML = `<tr><td colspan="5" class="empty-msg" style="color:#dc2626;">Database error while loading donors. Check VS Code terminal.</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="6" class="empty-msg">Error connecting to server. Is Spring Boot running?</td></tr>`;
     }
 }
 
-// 2. Register a New Donor
-async function registerDonor(event) {
-    event.preventDefault();
+// 2. Log a Donation (Triggers 90-Day Cooldown)
+async function markDonated(id) {
+    try {
+        const res = await fetch(`/api/donors/${id}/donate`, { method: 'PUT' });
+        if (!res.ok) throw new Error('Could not log donation');
+        showToast('Donation logged! Donor is now in 90-day cooldown.', 'success');
+        await searchDonors();
+    } catch (err) {
+        showToast(err.message, 'error');
+    }
+}
 
+// 3. Register New Donor
+document.getElementById('donorForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
     const payload = {
         name: document.getElementById('dName').value.trim(),
         bloodGroup: document.getElementById('dGroup').value,
         city: document.getElementById('dCity').value.trim(),
-        phone: document.getElementById('dPhone').value.trim()
+        phone: document.getElementById('dPhone').value.trim(),
+        age: parseInt(document.getElementById('dAge').value, 10),
+        weight: parseFloat(document.getElementById('dWeight').value),
+        lastDonationDate: document.getElementById('dLastDonation').value || null
     };
 
     try {
@@ -58,32 +97,28 @@ async function registerDonor(event) {
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(payload)
         });
-
         if (!res.ok) {
-            const errText = await res.text();
-            alert('Supabase Save Failed:\n' + errText);
-            showToast('Failed to save donor to database', 'error');
-            return;
+            const errMsg = await res.text();
+            throw new Error(errMsg || 'Failed to register donor');
         }
 
-        showToast('Donor registered and saved to Supabase!', 'success');
-        document.getElementById('donorForm').reset();
+        e.target.reset();
+        showToast('Thank you! You are now registered as a blood donor.', 'success');
         searchDonors();
     } catch (err) {
-        alert('Connection Error: ' + err.message);
+        showToast(err.message, 'error');
     }
-}
+});
 
-// 3. Post Urgent Blood Request
-async function postRequest(event) {
-    event.preventDefault();
-
+// 4. Post Urgent Blood Request (Matches BloodRequest.java contactNumber)
+document.getElementById('requestForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
     const payload = {
         patientName: document.getElementById('rPatient').value.trim(),
         requiredBloodGroup: document.getElementById('rGroup').value,
-        hospitalName: document.getElementById('rHospital').value.trim(),
         city: document.getElementById('rCity').value.trim(),
-        contactNumber: document.getElementById('rPhone').value.trim()
+        hospitalName: document.getElementById('rHospital').value.trim(),
+        contactNumber: document.getElementById('rContact').value.trim()
     };
 
     try {
@@ -92,50 +127,52 @@ async function postRequest(event) {
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(payload)
         });
+        if (!res.ok) throw new Error('Failed to post request');
 
-        if (!res.ok) {
-            const errText = await res.text();
-            alert('Supabase Save Failed:\n' + errText);
-            showToast('Failed to post request', 'error');
-            return;
-        }
-
-        showToast('Urgent blood request published!', 'success');
-        document.getElementById('requestForm').reset();
+        e.target.reset();
+        showToast('Urgent blood request broadcasted!', 'success');
         loadRequests();
     } catch (err) {
-        alert('Connection Error: ' + err.message);
+        showToast('Error posting request. Check console.', 'error');
     }
-}
+});
 
-// 4. Load Active Requests
+// 5. Load Live Emergency Requests
 async function loadRequests() {
-    const tbody = document.getElementById('requestList');
+    const feed = document.getElementById('requestsFeed');
     try {
         const res = await fetch('/api/requests');
-        if (!res.ok) throw new Error(await res.text());
-        const reqs = await res.json();
+        if (!res.ok) throw new Error('Failed to load requests');
+        const requests = await res.json();
 
-        if (reqs.length === 0) {
-            tbody.innerHTML = `<tr><td colspan="5" class="empty-msg">No active emergency blood requests right now.</td></tr>`;
+        if (requests.length === 0) {
+            feed.innerHTML = `<tr><td colspan="5" class="empty-msg">No active emergency requests right now.</td></tr>`;
             return;
         }
 
-        tbody.innerHTML = reqs.map(r => `
+        feed.innerHTML = requests.slice().reverse().map(r => `
             <tr>
-                <td><strong>${r.patientName}</strong></td>
-                <td><span class="blood-tag">${r.requiredBloodGroup}</span></td>
-                <td>${r.hospitalName}</td>
-                <td>${r.city}</td>
-                <td><a class="call-link" href="tel:${r.contactNumber}">📞 ${r.contactNumber}</a></td>
+                <td><strong>${escapeHtml(r.patientName)}</strong></td>
+                <td><span class="blood-tag">${escapeHtml(r.requiredBloodGroup)}</span></td>
+                <td>🏥 ${escapeHtml(r.hospitalName)}</td>
+                <td>📍 ${escapeHtml(r.city)}</td>
+                <td><a class="call-link" href="tel:${escapeHtml(r.contactNumber)}">📞 ${escapeHtml(r.contactNumber)}</a></td>
             </tr>
         `).join('');
     } catch (err) {
-        console.error('Load Requests Error:', err);
+        feed.innerHTML = `<tr><td colspan="5" class="empty-msg">Unable to load requests. Ensure backend is running.</td></tr>`;
     }
 }
 
-// Load initial data when page opens
+function escapeHtml(str) {
+    if (!str) return '';
+    return String(str).replace(/[&<>"']/g, m => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    }[m]));
+}
+
+document.getElementById('refreshRequestsBtn').addEventListener('click', loadRequests);
+
 document.addEventListener('DOMContentLoaded', () => {
     searchDonors();
     loadRequests();

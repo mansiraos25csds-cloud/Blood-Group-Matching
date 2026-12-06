@@ -3,212 +3,198 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>LifeLink | Blood Group Matching & Donor Portal</title>
-    <link rel="preconnect" href="https://googleapis.com">
-    <link href="https://googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="style.css">
+    <title>BloodLink — Real-Time Donor Matching</title>
+    <link rel="stylesheet" href="style.css?v=3">
 </head>
 <body>
 
-    <!-- Top Navigation -->
-    <nav class="navbar">
+    <header class="navbar">
         <div class="nav-container">
             <div class="brand">
                 <div class="logo-icon">🩸</div>
                 <div>
-                    <h1>LifeLink</h1>
-                    <span>Smart Blood Compatibility & Donor Network</span>
+                    <h1>BloodLink</h1>
+                    <span>Real-Time Donor Matching Network</span>
                 </div>
             </div>
-            <div class="nav-stats">
-                <div class="stat-pill">
-                    <span class="dot"></span> Live Supabase Sync
-                </div>
+            <div class="stat-pill">
+                <span class="dot"></span> Live Network Active
             </div>
         </div>
-    </nav>
+    </header>
 
-    <!-- Hero Banner -->
     <section class="hero">
         <div class="container">
-            <h2>Every Drop Connects a Life</h2>
-            <p>Instantly match patients with medically compatible blood donors across your city or post urgent hospital requirements.</p>
+            <h2>Every Drop Saves a Life.</h2>
+            <p>Instant blood group compatibility matching connecting eligible donors with patients in critical need.</p>
         </div>
     </section>
 
     <main class="container main-content">
 
-        <!-- Section 1: Smart Compatibility Search -->
-        <section class="card search-card">
+        <!-- 1. SMART DONOR SEARCH -->
+        <section id="search-section" class="card">
             <div class="card-header">
                 <div>
-                    <h3>Find Compatible Donors</h3>
-                    <p class="subtitle">Automatically filters all medically compatible donor blood types</p>
+                    <h3>🔍 Find Compatible Donors</h3>
+                    <p class="subtitle">Matches ABO/Rh compatibility + Age, Weight & 90-day cooldown</p>
                 </div>
-                <span class="badge badge-primary">Smart Match Engine</span>
+                <span class="badge badge-primary">Smart Matching Engine</span>
             </div>
 
-            <div class="search-controls">
+            <form id="searchForm" class="search-controls">
                 <div class="input-group">
-                    <label for="searchGroup">Patient Blood Group</label>
-                    <select id="searchGroup">
-                        <option value="A+">A+ (Matches A+, A-, O+, O-)</option>
-                        <option value="A-">A- (Matches A-, O-)</option>
-                        <option value="B+">B+ (Matches B+, B-, O+, O-)</option>
-                        <option value="B-">B- (Matches B-, O-)</option>
-                        <option value="O+">O+ (Matches O+, O-)</option>
-                        <option value="O-">O- (Matches O- Only)</option>
-                        <option value="AB+">AB+ (Universal Recipient — All Groups)</option>
-                        <option value="AB-">AB- (Matches AB-, A-, B-, O-)</option>
+                    <label for="searchBloodGroup">Patient Blood Group</label>
+                    <select id="searchBloodGroup" required>
+                        <option value="O-">O-</option>
+                        <option value="O+">O+</option>
+                        <option value="A-">A-</option>
+                        <option value="A+" selected>A+</option>
+                        <option value="B-">B-</option>
+                        <option value="B+">B+</option>
+                        <option value="AB-">AB-</option>
+                        <option value="AB+">AB+</option>
                     </select>
                 </div>
-
                 <div class="input-group">
-                    <label for="searchCity">City Filter (Optional)</label>
-                    <input type="text" id="searchCity" placeholder="e.g. Bengaluru, Mysuru, Mangaluru">
+                    <label for="searchCity">City (Optional)</label>
+                    <input type="text" id="searchCity" placeholder="e.g. Bengaluru">
                 </div>
+                <button type="submit" class="btn btn-primary">Search Matches</button>
+            </form>
 
-                <button class="btn btn-primary search-btn" onclick="searchDonors()">
-                    🔍 Search Donors
-                </button>
-            </div>
+            <p id="compatibilityInfo" class="subtitle" style="margin-bottom: 1rem;"></p>
 
             <div class="table-container">
-                <table>
+                <table id="donorsTable">
                     <thead>
                         <tr>
                             <th>Donor Name</th>
-                            <th>Blood Type</th>
+                            <th>Blood Group</th>
                             <th>City</th>
+                            <th>Age / Weight</th>
                             <th>Status</th>
                             <th>Action</th>
                         </tr>
                     </thead>
-                    <tbody id="donorResults">
-                        <tr><td colspan="5" class="empty-msg">Loading donors from database...</td></tr>
+                    <tbody id="donorsBody">
+                        <tr><td colspan="6" class="empty-msg">Select a blood group and click Search Matches.</td></tr>
                     </tbody>
                 </table>
             </div>
         </section>
 
-        <!-- Section 2: Action Forms (Two Columns) -->
         <div class="grid-two">
-
-            <!-- Register Donor Form -->
-            <section class="card">
+            <!-- 2. REGISTER AS DONOR -->
+            <section id="register-section" class="card">
                 <div class="card-header">
                     <div>
-                        <h3>Become a Blood Donor</h3>
-                        <p class="subtitle">Add your details to the verified donor registry</p>
+                        <h3>❤️ Register as a Donor</h3>
+                        <p class="subtitle">Join the active emergency donor registry</p>
                     </div>
-                    <span class="badge badge-success">Donor Registry</span>
+                    <span class="badge badge-success">Eligibility Checked</span>
                 </div>
-
-                <form id="donorForm" onsubmit="registerDonor(event)">
+                <form id="donorForm">
                     <div class="form-group">
                         <label for="dName">Full Name</label>
-                        <input type="text" id="dName" placeholder="Enter your full name" required>
+                        <input type="text" id="dName" placeholder="Rahul Sharma" required>
                     </div>
-
                     <div class="form-row">
                         <div class="form-group">
                             <label for="dGroup">Blood Group</label>
                             <select id="dGroup" required>
-                                <option value="O-">O- (Universal)</option>
+                                <option value="O-">O-</option>
                                 <option value="O+">O+</option>
-                                <option value="A+">A+</option>
                                 <option value="A-">A-</option>
-                                <option value="B+">B+</option>
+                                <option value="A+">A+</option>
                                 <option value="B-">B-</option>
-                                <option value="AB+">AB+</option>
+                                <option value="B+">B+</option>
                                 <option value="AB-">AB-</option>
+                                <option value="AB+">AB+</option>
                             </select>
                         </div>
-
                         <div class="form-group">
                             <label for="dCity">City</label>
-                            <input type="text" id="dCity" placeholder="e.g. Bengaluru" required>
+                            <input type="text" id="dCity" placeholder="Bengaluru" required>
                         </div>
                     </div>
-
                     <div class="form-group">
-                        <label for="dPhone">Mobile Number</label>
-                        <input type="tel" id="dPhone" placeholder="e.g. 9876543210" required>
+                        <label for="dPhone">Phone Number</label>
+                        <input type="tel" id="dPhone" placeholder="+91 98765 43210" required>
                     </div>
-
-                    <button type="submit" class="btn btn-primary btn-full">
-                        ❤️ Register as Donor
-                    </button>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label for="dAge">Age (18–65)</label>
+                            <input type="number" id="dAge" min="18" max="65" placeholder="25" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="dWeight">Weight (kg)</label>
+                            <input type="number" id="dWeight" min="50" step="0.1" placeholder="60" required>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label for="dLastDonation">Last Donation Date (Optional)</label>
+                        <input type="date" id="dLastDonation">
+                    </div>
+                    <button type="submit" class="btn btn-dark btn-full">Register as Donor</button>
                 </form>
             </section>
 
-            <!-- Post Urgent Request Form -->
-            <section class="card">
+            <!-- 3. POST URGENT REQUEST -->
+            <section id="request-section" class="card">
                 <div class="card-header">
                     <div>
-                        <h3>Request Emergency Blood</h3>
-                        <p class="subtitle">Broadcast urgent hospital requirements live</p>
+                        <h3>🚨 Post Urgent Blood Request</h3>
+                        <p class="subtitle">Broadcast critical hospital blood requirements</p>
                     </div>
-                    <span class="badge badge-danger">Urgent</span>
+                    <span class="badge badge-danger">Emergency</span>
                 </div>
-
-                <form id="requestForm" onsubmit="postRequest(event)">
+                <form id="requestForm">
+                    <div class="form-group">
+                        <label for="rPatient">Patient Name</label>
+                        <input type="text" id="rPatient" placeholder="Ananya Verma" required>
+                    </div>
                     <div class="form-row">
                         <div class="form-group">
-                            <label for="rPatient">Patient Name</label>
-                            <input type="text" id="rPatient" placeholder="Patient full name" required>
-                        </div>
-
-                        <div class="form-group">
-                            <label for="rGroup">Required Blood</label>
+                            <label for="rGroup">Required Blood Group</label>
                             <select id="rGroup" required>
-                                <option value="A+">A+</option>
-                                <option value="A-">A-</option>
-                                <option value="B+">B+</option>
-                                <option value="B-">B-</option>
-                                <option value="O+">O+</option>
                                 <option value="O-">O-</option>
-                                <option value="AB+">AB+</option>
+                                <option value="O+">O+</option>
+                                <option value="A-">A-</option>
+                                <option value="A+">A+</option>
+                                <option value="B-">B-</option>
+                                <option value="B+">B+</option>
                                 <option value="AB-">AB-</option>
+                                <option value="AB+">AB+</option>
                             </select>
                         </div>
-                    </div>
-
-                    <div class="form-group">
-                        <label for="rHospital">Hospital Name</label>
-                        <input type="text" id="rHospital" placeholder="e.g. Manipal Hospital" required>
-                    </div>
-
-                    <div class="form-row">
                         <div class="form-group">
                             <label for="rCity">City</label>
-                            <input type="text" id="rCity" placeholder="e.g. Bengaluru" required>
-                        </div>
-
-                        <div class="form-group">
-                            <label for="rPhone">Attender Contact</label>
-                            <input type="tel" id="rPhone" placeholder="9876543210" required>
+                            <input type="text" id="rCity" placeholder="Bengaluru" required>
                         </div>
                     </div>
-
-                    <button type="submit" class="btn btn-dark btn-full">
-                        🚨 Publish Emergency Request
-                    </button>
+                    <div class="form-group">
+                        <label for="rHospital">Hospital Name</label>
+                        <input type="text" id="rHospital" placeholder="Apollo Hospital" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="rContact">Attender Contact Number</label>
+                        <input type="tel" id="rContact" placeholder="+91 91234 56789" required>
+                    </div>
+                    <button type="submit" class="btn btn-primary btn-full">Broadcast Urgent Request</button>
                 </form>
             </section>
-
         </div>
 
-        <!-- Section 3: Live Urgent Requests Board -->
+        <!-- 4. LIVE EMERGENCY REQUESTS BOARD -->
         <section class="card">
             <div class="card-header">
                 <div>
-                    <h3>Live Emergency Blood Requests</h3>
-                    <p class="subtitle">Patients currently awaiting compatible blood units</p>
+                    <h3>📢 Live Emergency Blood Requests</h3>
+                    <p class="subtitle">Active hospital requirements needing immediate donors</p>
                 </div>
-                <span class="badge badge-warning">Live Feed</span>
+                <button id="refreshRequestsBtn" class="call-link" style="border:none; cursor:pointer;">↻ Refresh</button>
             </div>
-
             <div class="table-container">
                 <table>
                     <thead>
@@ -217,11 +203,11 @@
                             <th>Needed Group</th>
                             <th>Hospital</th>
                             <th>City</th>
-                            <th>Contact</th>
+                            <th>Attender Contact</th>
                         </tr>
                     </thead>
-                    <tbody id="requestList">
-                        <tr><td colspan="5" class="empty-msg">Loading emergency requests...</td></tr>
+                    <tbody id="requestsFeed">
+                        <tr><td colspan="5" class="empty-msg">Loading active emergency requests...</td></tr>
                     </tbody>
                 </table>
             </div>
@@ -229,9 +215,6 @@
 
     </main>
 
-    <!-- Toast Notification -->
     <div id="toast" class="toast"></div>
 
-    <script src="script.js"></script>
-</body>
-</html>
+    <script src="script.js?v=3"></script>
